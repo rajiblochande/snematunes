@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Music App - Playlists</title>
+  <style>
+    :root{--bg:#080808;--panel:#121212;--muted:#b3b3b3;--accent:#1db954;--white:#efefef}
+    body{margin:0;font-family:Inter,system-ui,Arial;background:linear-gradient(180deg,#051015,#050505);color:var(--white)}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;background:linear-gradient(90deg,rgba(255,255,255,.02),transparent);border-bottom:1px solid rgba(255,255,255,0.03)}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:40px;height:40px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#12a455);display:flex;align-items:center;justify-content:center;font-weight:700}
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:8px;color:var(--white);cursor:pointer}
+    .container{display:flex;gap:22px;padding:22px}
+    .left{width:320px}
+    .panel{background:var(--panel);padding:16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+    .playlist-item{padding:10px;border-radius:8px;margin-bottom:8px;cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+    .playlist-item.active{background:rgba(255,255,255,0.03)}
+    .song{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;margin-bottom:6px}
+    .song .meta{display:flex;gap:10px;align-items:center}
+    .upload-row{display:flex;gap:8px;margin-top:8px}
+    input[type="file"]{color:var(--muted)}
+    .player{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(90deg,#0b0b0b,#0a0a0a);padding:12px 20px;border-top:1px solid rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:space-between}
+    .play-btn{padding:10px 14px;border-radius:8px;background:var(--accent);color:#061206;font-weight:700;border:none;cursor:pointer}
+    .progress{width:60%;height:6px;border-radius:6px;background:rgba(255,255,255,0.06);margin:0 12px;display:inline-block;vertical-align:middle}
+    .progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#12a455);border-radius:6px}
+    .song-title{font-weight:600}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <div style="font-weight:700">MyMusic</div>
+        <div style="font-size:12px;color:var(--muted)">Your playlists, everywhere</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div id="userInfo" style="text-align:right">
+        <div id="userName" style="font-weight:600"></div>
+        <div id="userEmail" style="font-size:12px;color:var(--muted)"></div>
+      </div>
+      <button class="btn" id="btnSignOut">Sign out</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="left">
+      <div class="panel">
+        <h3 style="margin-top:0">Playlists</h3>
+        <div id="playlistsList"></div>
+
+        <div style="margin-top:12px">
+          <input id="newPlaylistName" placeholder="New playlist name" style="width:100%;padding:8px;border-radius:8px;border:none;background:#0f0f0f;color:var(--white)" />
+          <button id="btnCreatePlaylist" class="btn" style="width:100%;margin-top:8px">Create playlist</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="right" style="flex:1">
+      <div class="panel">
+        <h3 id="playlistTitle">Select a playlist</h3>
+
+        <div id="playlistControls" style="display:none">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div>
+              <label class="small">Upload MP3</label>
+              <div class="upload-row">
+                <input id="fileInput" type="file" accept=".mp3,audio/*" />
+                <button id="btnUpload" class="btn">Upload</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="small">Add remote URL</label>
+              <div style="display:flex;gap:6px;margin-top:6px">
+                <input id="remoteUrl" placeholder="https://..." style="padding:8px;border-radius:8px;border:none;background:#0f0f0f;color:var(--white);min-width:340px" />
+                <button id="btnAddUrl" class="btn">Add</button>
+              </div>
+            </div>
+          </div>
+
+          <hr style="margin:12px 0;border:none;height:1px;background:rgba(255,255,255,0.03)" />
+          <div id="songsList"></div>
+        </div>
+
+        <div id="emptyHint" style="color:var(--muted);margin-top:12px">Choose a playlist on the left or create one to get started.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- player -->
+  <div class="player" id="player" style="display:none">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:48px;height:48px;border-radius:6px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center">♪</div>
+      <div>
+        <div class="song-title" id="nowTitle"></div>
+        <div style="font-size:12px;color:var(--muted)" id="nowArtist"></div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px">
+      <button class="play-btn" id="togglePlay">Play</button>
+      <div class="progress"><i id="progressBar"></i></div>
+      <div id="timeLabel" style="width:80px;text-align:right;font-size:13px;color:var(--muted)">0:00 / 0:00</div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+    import { getFirestore, collection, doc, addDoc, setDoc, getDocs, query, orderBy, onSnapshot, deleteDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "PASTE_API_KEY",
+      authDomain: "PASTE_AUTH_DOMAIN",
+      projectId: "PASTE_PROJECT_ID",
+      storageBucket: "PASTE_STORAGE_BUCKET",
+      messagingSenderId: "PASTE_SENDER_ID",
+      appId: "PASTE_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    // UI bindings
+    const userName = document.getElementById('userName');
+    const userEmail = document.getElementById('userEmail');
+    const btnSignOut = document.getElementById('btnSignOut');
+    const playlistsList = document.getElementById('playlistsList');
+    const btnCreatePlaylist = document.getElementById('btnCreatePlaylist');
+    const newPlaylistName = document.getElementById('newPlaylistName');
+    const playlistTitle = document.getElementById('playlistTitle');
+    const playlistControls = document.getElementById('playlistControls');
+    const emptyHint = document.getElementById('emptyHint');
+    const songsList = document.getElementById('songsList');
+    const fileInput = document.getElementById('fileInput');
+    const btnUpload = document.getElementById('btnUpload');
+    const btnAddUrl = document.getElementById('btnAddUrl');
+    const remoteUrl = document.getElementById('remoteUrl');
+
+    const player = document.getElementById('player');
+    const togglePlay = document.getElementById('togglePlay');
+    const nowTitle = document.getElementById('nowTitle');
+    const nowArtist = document.getElementById('nowArtist');
+    const progressBar = document.getElementById('progressBar');
+    const timeLabel = document.getElementById('timeLabel');
+
+    let currentUser = null;
+    let currentPlaylistId = null;
+    let currentSongs = [];
+    let audio = new Audio();
+    let isPlaying = false;
+
+    onAuthStateChanged(auth, user=>{
+      if(!user){
+        window.location.href = '/auth.html';
+        return;
+      }
+      currentUser = user;
+      userName.textContent = user.displayName || 'User';
+      userEmail.textContent = user.email;
+      // load playlists
+      subscribePlaylists();
+    });
+
+    btnSignOut.onclick = async ()=> {
+      await signOut(auth);
+      window.location.href = '/auth.html';
+    };
+
+    // Create playlist
+    btnCreatePlaylist.onclick = async ()=>{
+      const name = newPlaylistName.value.trim();
+      if(!name) return alert('Playlist name required');
+      const userPlaylistsRef = collection(db, 'users', currentUser.uid, 'playlists');
+      await addDoc(userPlaylistsRef, { name, createdAt: new Date() });
+      newPlaylistName.value = '';
+    };
+
+    // Listen to playlists
+    function subscribePlaylists(){
+      const userPlaylistsRef = collection(db, 'users', currentUser.uid, 'playlists');
+      // simple onSnapshot would be nicer but we use getDocs for simplicity to keep code short
+      // using onSnapshot for realtime:
+      onSnapshot(userPlaylistsRef, snapshot=>{
+        playlistsList.innerHTML = '';
+        snapshot.forEach(docSnap=>{
+          const p = docSnap.data();
+          const id = docSnap.id;
+          const el = document.createElement('div');
+          el.className = 'playlist-item' + (currentPlaylistId === id ? ' active':'');
+          el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+                            <div>
+                              <div style="font-weight:700">${p.name}</div>
+                              <div style="font-size:12px;color:var(--muted)">${new Date(p.createdAt?.toDate?.() || p.createdAt || Date.now()).toLocaleString()}</div>
+                            </div>
+                            <div style="display:flex;gap:6px">
+                              <button class="btn" data-id="${id}" data-action="open">Open</button>
+                              <button class="btn" data-id="${id}" data-action="del">Del</button>
+                            </div>
+                          </div>`;
+          playlistsList.appendChild(el);
+        });
+
+        // attach click handlers
+        playlistsList.querySelectorAll('button').forEach(btn=>{
+          btn.onclick = (e)=>{
+            const id = btn.dataset.id;
+            const action = btn.dataset.action;
+            if(action === 'open') openPlaylist(id);
+            if(action === 'del') deletePlaylist(id);
+          };
+        });
+      });
+    }
+
+    // Delete playlist (and optionally its songs — for simplicity we only delete playlist doc)
+    async function deletePlaylist(id){
+      if(!confirm('Delete playlist?')) return;
+      await deleteDoc(doc(db, 'users', currentUser.uid, 'playlists', id));
+      if(currentPlaylistId === id){
+        currentPlaylistId = null;
+        playlistTitle.textContent = 'Select a playlist';
+        playlistControls.style.display = 'none';
+        emptyHint.style.display = 'block';
+      }
+    }
+
+    // Open playlist and list songs
+    function openPlaylist(id){
+      currentPlaylistId = id;
+      // highlight handled during render via onSnapshot of playlists
+      // fetch playlist data
+      (async ()=>{
+        const pdoc = await (await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js')).getDoc(doc(db, 'users', currentUser.uid, 'playlists', id));
+        const pdata = pdoc.data();
+        playlistTitle.textContent = pdata.name;
+        playlistControls.style.display = 'block';
+        emptyHint.style.display = 'none';
+        subscribeSongs(id);
+      })();
+    }
+
+    // Subscribe to songs in playlist
+    function subscribeSongs(playlistId){
+      const songsCol = collection(db, 'users', currentUser.uid, 'playlists', playlistId, 'songs');
+      onSnapshot(songsCol, snapshot=>{
+        currentSongs = [];
+        songsList.innerHTML = '';
+        snapshot.forEach(snap=>{
+          const s = snap.data();
+          s._id = snap.id;
+          currentSongs.push(s);
+          const row = document.createElement('div');
+          row.className = 'song';
+          row.innerHTML = `<div class="meta"><div style="width:40px;height:40px;border-radius:6px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center">♪</div>
+                           <div>
+                             <div style="font-weight:700">${s.title}</div>
+                             <div style="font-size:12px;color:var(--muted)">${s.uploadedAt ? new Date(s.uploadedAt.toDate()).toLocaleString() : ''}</div>
+                           </div></div>
+                           <div style="display:flex;gap:6px">
+                             <button class="btn" data-id="${s._id}" data-action="play">Play</button>
+                             <button class="btn" data-id="${s._id}" data-action="delSong">Del</button>
+                           </div>`;
+          songsList.appendChild(row);
+        });
+
+        // attach handlers
+        songsList.querySelectorAll('button').forEach(b=>{
+          b.onclick = ()=> {
+            const id = b.dataset.id;
+            const action = b.dataset.action;
+            const song = currentSongs.find(x=>x._id === id);
+            if(!song) return;
+            if(action === 'play') playSong(song);
+            if(action === 'delSong') deleteSong(id);
+          };
+        });
+      });
+    }
+
+    async function deleteSong(songId){
+      if(!confirm('Delete this song from playlist?')) return;
+      await deleteDoc(doc(db, 'users', currentUser.uid, 'playlists', currentPlaylistId, 'songs', songId));
+      // storage deletion not done here; adding would require storage.delete() and path info
+    }
+
+    // Upload file handler
+    btnUpload.onclick = async ()=>{
+      const file = fileInput.files[0];
+      if(!file) return alert('Select an MP3 file first');
+      const filename = file.name.replace(/\s+/g,'_');
+      const storagePath = `user_uploads/${currentUser.uid}/${Date.now()}_${filename}`;
+      const r = storageRef(storage, storagePath);
+      // Upload bytes
+      try{
+        btnUpload.disabled = true;
+        await uploadBytes(r, file);
+        const downloadUrl = await getDownloadURL(r);
+        // add song doc to playlist
+        const songsCol = collection(db, 'users', currentUser.uid, 'playlists', currentPlaylistId, 'songs');
+        await addDoc(songsCol, {
+          title: file.name.replace(/\.[^/.]+$/, ""),
+          storagePath,
+          url: downloadUrl,
+          uploadedAt: new Date()
+        });
+        fileInput.value = '';
+        alert('Uploaded and added to playlist');
+      } catch(e){
+        alert('Upload failed: '+ e.message);
+      } finally{ btnUpload.disabled = false; }
+    };
+
+    // Add remote URL (user can add an external mp3 url directly)
+    btnAddUrl.onclick = async ()=>{
+      const url = remoteUrl.value.trim();
+      if(!url) return;
+      const songsCol = collection(db, 'users', currentUser.uid, 'playlists', currentPlaylistId, 'songs');
+      await addDoc(songsCol, {
+        title: url.split('/').pop().split('?')[0],
+        storagePath: null,
+        url,
+        uploadedAt: new Date()
+      });
+      remoteUrl.value = '';
+    };
+
+    // Play song: pick URL (prefer .url, otherwise getDownloadURL from storagePath)
+    async function playSong(song){
+      let src = song.url;
+      if(!src && song.storagePath){
+        const r = storageRef(storage, song.storagePath);
+        src = await getDownloadURL(r);
+      }
+      if(!src) return alert('No playable URL found for this song');
+      audio.src = src;
+      audio.play();
+      isPlaying = true;
+      player.style.display = 'flex';
+      togglePlay.textContent = 'Pause';
+      nowTitle.textContent = song.title || 'Unknown';
+      nowArtist.textContent = currentUser.displayName || currentUser.email;
+    }
+
+    togglePlay.onclick = ()=>{
+      if(!audio.src) return;
+      if(isPlaying){ audio.pause(); isPlaying=false; togglePlay.textContent='Play'; }
+      else{ audio.play(); isPlaying=true; togglePlay.textContent='Pause'; }
+    };
+
+    audio.ontimeupdate = ()=>{
+      if(!audio.duration || isNaN(audio.duration)) return;
+      const p = (audio.currentTime / audio.duration) * 100;
+      progressBar.style.width = p + '%';
+      timeLabel.textContent = formatTime(audio.currentTime) + ' / ' + formatTime(audio.duration);
+      if(audio.ended){ isPlaying=false; togglePlay.textContent='Play'; }
+    };
+
+    function formatTime(sec){
+      sec = Math.floor(sec || 0);
+      const m = Math.floor(sec/60);
+      const s = sec % 60;
+      return `${m}:${s.toString().padStart(2,'0')}`;
+    }
+  </script>
+</body>
+</html>
